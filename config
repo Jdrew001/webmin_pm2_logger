@@ -1,0 +1,6 @@
+desc=PM2 Process Manager
+longdesc=Advanced PM2 process manager with logs viewer, individual process controls, and system monitoring
+category=System
+os_support=*
+version=2.0
+depends=
