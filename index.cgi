@@ -10,12 +10,23 @@ use JSON;
 # Add custom CSS and JavaScript
 print <<'EOF';
 <style>
+/* PM2 Module Specific Styles - Strictly scoped to prevent conflicts with other Webmin modules */
 .pm2-container {
-    max-width: 1200px;
+    max-width: 100%;
     margin: 0 auto;
+    padding: 0 20px;
+    position: relative;
+    z-index: 1;
+    isolation: isolate; /* Create new stacking context */
 }
 
-.stats-grid {
+/* Prevent PM2 styles from leaking to other Webmin pages - All selectors must start with .pm2-container */
+.pm2-container * {
+    box-sizing: border-box;
+}
+
+/* Stats grid - ONLY inside PM2 container */
+.pm2-container .stats-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 16px;
@@ -23,19 +34,12 @@ print <<'EOF';
 }
 
 .stat-card {
-    background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
-    border: 1px solid #34495e;
-    border-radius: 12px;
+    background: #2c3e50;
+    border: 2px solid #34495e;
+    border-radius: 8px;
     padding: 20px;
     text-align: center;
     color: #ecf0f1;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.stat-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
 }
 
 .stat-number {
@@ -54,23 +58,18 @@ print <<'EOF';
 }
 
 .stat-card.online { 
-    background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
     border-color: #27ae60;
 }
 .stat-card.stopped { 
-    background: linear-gradient(135deg, #c0392b 0%, #e74c3c 100%);
     border-color: #c0392b;
 }
 .stat-card.cpu { 
-    background: linear-gradient(135deg, #2980b9 0%, #3498db 100%);
     border-color: #2980b9;
 }
 .stat-card.memory { 
-    background: linear-gradient(135deg, #8e44ad 0%, #9b59b6 100%);
     border-color: #8e44ad;
 }
 .stat-card.restarts {
-    background: linear-gradient(135deg, #d35400 0%, #e67e22 100%);
     border-color: #d35400;
 }
 
@@ -263,12 +262,12 @@ print <<'EOF';
 }
 
 .log-panel-content {
-    padding: 16px;
+    padding: 8px;
     max-height: 400px;
     overflow-y: auto;
     font-family: 'Courier New', monospace;
-    font-size: 13px;
-    line-height: 1.4;
+    font-size: 12px;
+    line-height: 1.3;
     color: #f8f8f2;
     white-space: pre-wrap;
     background: #2d2d2d;
@@ -276,7 +275,7 @@ print <<'EOF';
 
 .log-panel-content pre {
     margin: 0;
-    padding: 0;
+    padding: 4px;
     background: transparent;
     border: none;
     color: inherit;
@@ -360,12 +359,11 @@ print <<'EOF';
 }
 
 .pm2-container table tbody tr:hover {
-    background: #34495e !important;
+    background: #2c3e50 !important;
 }
 
 .pm2-container table tbody tr:hover td {
-    background: #34495e;
-    transform: scale(1.01);
+    background: #2c3e50;
 }
 
 @media (max-width: 768px) {
@@ -398,24 +396,42 @@ print <<'EOF';
     to { opacity: 1; }
 }
 
-.pm2-container table tbody tr {
-    animation: slideIn 0.2s ease-out;
+.stream-scroll-indicator {
+    position: absolute !important;
+    bottom: 20px !important;
+    right: 20px !important;
+    background: rgba(68, 71, 90, 0.95) !important;
+    color: #f8f8f2 !important;
+    padding: 8px 12px !important;
+    border-radius: 6px !important;
+    font-size: 11px !important;
+    font-weight: normal !important;
+    z-index: 1000 !important;
+    animation: fadeIn 0.3s ease !important;
+    border: 1px solid #6272a4 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
 }
 
-@keyframes slideIn {
-    from { 
-        opacity: 0.8;
-        transform: translateX(-5px);
-    }
-    to { 
-        opacity: 1;
-        transform: translateX(0);
-    }
+.stream-scroll-indicator:hover {
+    background: rgba(98, 114, 164, 0.95) !important;
+    transform: translateY(-1px) !important;
+}
+
+.stream-scroll-status {
+    color: #50fa7b !important;
+    font-weight: bold !important;
+    transition: color 0.3s ease !important;
 }
 
 /* Pulse animation for live indicators */
 .live-pulse {
     animation: pulse 2s infinite;
+}
+
+.live-pulse-red {
+    animation: pulse 2s infinite;
+    font-size: 8px;
 }
 
 @keyframes pulse {
@@ -476,18 +492,452 @@ print <<'EOF';
 #rawStatusView {
     margin-top: 20px;
 }
+
+/* Enhanced streaming interface styles */
+.stream-header {
+    background: linear-gradient(135deg, #1e1e1e 0%, #2d2d2d 100%);
+    border-bottom: 1px solid #44475a;
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 16px;
+    align-items: center;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    border-radius: 8px 8px 0 0;
+}
+
+.stream-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #f8f8f2;
+}
+
+.stream-indicator {
+    font-size: 16px;
+    text-shadow: 0 0 8px currentColor;
+}
+
+.streaming-pulse {
+    animation: streamPulse 1s ease-in-out infinite;
+}
+
+@keyframes streamPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.1); }
+}
+
+.stream-text {
+    font-weight: bold;
+    color: #00ff41;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.stream-time {
+    color: #8be9fd;
+    font-family: monospace;
+}
+
+.stream-rate {
+    color: #6272a4;
+    font-size: 10px;
+}
+
+.stream-stats {
+    display: flex;
+    gap: 12px;
+    color: #6272a4;
+    font-size: 10px;
+}
+
+.stream-stat {
+    background: rgba(0, 255, 65, 0.1);
+    padding: 2px 6px;
+    border-radius: 3px;
+    border: 1px solid rgba(0, 255, 65, 0.3);
+}
+
+.stream-controls {
+    display: flex;
+    gap: 6px;
+}
+
+.stream-btn {
+    background: #44475a;
+    color: #f8f8f2;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: monospace;
+    min-width: 60px;
+}
+
+.stream-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.stream-btn-success {
+    background: #50fa7b;
+    color: #282a36;
+}
+
+.stream-btn-success:hover {
+    background: #5af78e;
+}
+
+.stream-btn-warning {
+    background: #f1fa8c;
+    color: #282a36;
+}
+
+.stream-btn-warning:hover {
+    background: #f4fc95;
+}
+
+.stream-btn-danger {
+    background: #ff5555;
+    color: white;
+}
+
+.stream-btn-danger:hover {
+    background: #ff6b6b;
+}
+
+.stream-btn-secondary {
+    background: #6272a4;
+    color: white;
+}
+
+.stream-btn-secondary:hover {
+    background: #7285b7;
+}
+
+.log-terminal {
+    background: #282a36;
+    color: #f8f8f2;
+    font-family: 'Fira Code', 'Monaco', 'Consolas', 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 16px;
+    height: 400px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    border-radius: 0 0 8px 8px;
+    position: relative;
+    box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.3);
+}
+
+.log-terminal::-webkit-scrollbar {
+    width: 8px;
+}
+
+.log-terminal::-webkit-scrollbar-track {
+    background: #44475a;
+    border-radius: 4px;
+}
+
+.log-terminal::-webkit-scrollbar-thumb {
+    background: #6272a4;
+    border-radius: 4px;
+}
+
+.log-terminal::-webkit-scrollbar-thumb:hover {
+    background: #7285b7;
+}
+
+/* Log syntax highlighting */
+.log-timestamp {
+    color: #8be9fd;
+    font-weight: bold;
+}
+
+.log-error {
+    color: #ff5555;
+    font-weight: bold;
+    background: rgba(255, 85, 85, 0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.log-warning {
+    color: #f1fa8c;
+    font-weight: bold;
+    background: rgba(241, 250, 140, 0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.log-info {
+    color: #50fa7b;
+    font-weight: bold;
+}
+
+.log-debug {
+    color: #6272a4;
+    font-style: italic;
+}
+
+.log-status-200, .log-status-201, .log-status-204 {
+    color: #50fa7b;
+    background: rgba(80, 250, 123, 0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.log-status-300, .log-status-301, .log-status-302, .log-status-304 {
+    color: #f1fa8c;
+    background: rgba(241, 250, 140, 0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.log-status-400, .log-status-401, .log-status-403, .log-status-404 {
+    color: #ffb86c;
+    background: rgba(255, 184, 108, 0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.log-status-500, .log-status-502, .log-status-503, .log-status-504 {
+    color: #ff5555;
+    background: rgba(255, 85, 85, 0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.log-ip {
+    color: #bd93f9;
+    background: rgba(189, 147, 249, 0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.log-url {
+    color: #8be9fd;
+    text-decoration: underline;
+}
+
+.log-json {
+    color: #ff79c6;
+    background: rgba(255, 121, 198, 0.1);
+    padding: 0 2px;
+    border-radius: 2px;
+}
+
+.log-path {
+    color: #ffb86c;
+}
+
+.log-cleared {
+    color: #6272a4;
+    text-align: center;
+    padding: 16px 20px 0 20px;
+    margin-top: 8px;
+    margin-bottom: 0;
+    font-style: italic;
+    background: rgba(98, 114, 164, 0.05);
+    border-radius: 4px;
+    border: 1px dashed #6272a4;
+}
+
+.stream-error {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px 0 20px;
+    margin-top: 8px;
+    margin-bottom: 0;
+    background: rgba(255, 85, 85, 0.1);
+    border: 1px solid #ff5555;
+    border-radius: 4px;
+    color: #ff5555;
+}
+
+.error-icon {
+    font-size: 24px;
+    color: #ff5555;
+}
+
+.error-message strong {
+    color: #ff5555;
+    font-size: 14px;
+}
+
+.error-message small {
+    color: #6272a4;
+}
+
+/* Improved log panel styling */
+.log-panel {
+    background: #1e1e1e;
+    border-radius: 8px;
+    margin: 16px 0;
+    overflow: hidden;
+    max-height: 0;
+    opacity: 0;
+    transition: all 0.4s ease-in-out;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    border: 1px solid #44475a;
+}
+
+.log-panel.active {
+    max-height: 600px;
+    opacity: 1;
+    border: 1px solid #44475a;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.log-panel-header {
+    background: linear-gradient(135deg, #44475a 0%, #6272a4 100%);
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #6272a4;
+}
+
+.log-panel-title {
+    color: #f8f8f2;
+    font-weight: bold;
+    margin: 0;
+    font-family: 'Courier New', monospace;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.log-panel-close {
+    background: #ff5555;
+    color: white;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    transition: all 0.2s ease;
+}
+
+.log-panel-close:hover {
+    background: #ff6b6b;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(255, 85, 85, 0.3);
+}
 </style>
 
 <script>
-let currentLogPanel = null;
-let autoRefreshInterval = null;
-let rawStatusInterval = null;
+// Prevent script from running multiple times in Webmin AJAX context
+if (typeof window.pm2DashboardInitialized !== 'undefined') {
+    // Clean up existing intervals and variables
+    if (window.autoRefreshInterval) {
+        clearInterval(window.autoRefreshInterval);
+        window.autoRefreshInterval = null;
+    }
+    if (window.rawStatusInterval) {
+        clearInterval(window.rawStatusInterval);
+        window.rawStatusInterval = null;
+    }
+    if (window.logStreamInterval) {
+        clearInterval(window.logStreamInterval);
+        window.logStreamInterval = null;
+    }
+    window.currentLogPanel = null;
+}
+
+// Mark as initialized
+window.pm2DashboardInitialized = true;
+
+try {
+// Use global variables to prevent redeclaration errors
+window.currentLogPanel = window.currentLogPanel || null;
+window.autoRefreshInterval = window.autoRefreshInterval || null;
+window.rawStatusInterval = window.rawStatusInterval || null;
+window.logStreamInterval = window.logStreamInterval || null;
+window.logStreamPaused = window.logStreamPaused || false;
 
 // Start auto-refresh immediately when page loads
-document.addEventListener('DOMContentLoaded', function() {
-    startAutoRefresh();
-    startRawStatusRefresh();
+function initializePM2Dashboard() {
+    // Only initialize if we're actually on the PM2 page
+    if (!document.querySelector('.pm2-container')) {
+        return;
+    }
+    
+    // Clear any existing intervals to prevent conflicts
+    if (window.autoRefreshInterval) {
+        clearInterval(window.autoRefreshInterval);
+        window.autoRefreshInterval = null;
+    }
+    if (window.rawStatusInterval) {
+        clearInterval(window.rawStatusInterval);
+        window.rawStatusInterval = null;
+    }
+    if (window.logStreamInterval) {
+        clearInterval(window.logStreamInterval);
+        window.logStreamInterval = null;
+    }
+    
+    // Initialize with first data load
+    setTimeout(() => {
+        refreshProcessTable();
+        refreshRawStatus();
+    }, 1000);
+    
+    // Start intervals after initial load with more conservative timing
+    setTimeout(() => {
+        startAutoRefresh();
+        startRawStatusRefresh();
+    }, 2000);
+}
+
+// Run initialization on DOM ready and also immediately for Webmin AJAX context
+document.addEventListener('DOMContentLoaded', initializePM2Dashboard);
+
+// Also run immediately in case DOM is already loaded (common in Webmin AJAX)
+if (document.readyState === 'loading') {
+    // DOM is not ready yet
+    document.addEventListener('DOMContentLoaded', initializePM2Dashboard);
+} else {
+    // DOM is already ready, run immediately
+    setTimeout(initializePM2Dashboard, 100);
+}
+
+// Clean up when leaving the page
+window.addEventListener('beforeunload', function() {
+    cleanupPM2Dashboard();
 });
+
+// Also clean up on visibility change (when switching tabs/modules)
+document.addEventListener('visibilitychange', function() {
+    if (document.hidden) {
+        cleanupPM2Dashboard();
+    } else if (!document.hidden && document.querySelector('.pm2-container')) {
+        setTimeout(initializePM2Dashboard, 500);
+    }
+});
+
+function cleanupPM2Dashboard() {
+    if (window.autoRefreshInterval) {
+        clearInterval(window.autoRefreshInterval);
+        window.autoRefreshInterval = null;
+    }
+    if (window.rawStatusInterval) {
+        clearInterval(window.rawStatusInterval);
+        window.rawStatusInterval = null;
+    }
+    if (window.logStreamInterval) {
+        clearInterval(window.logStreamInterval);
+        window.logStreamInterval = null;
+    }
+    if (window.logEventSource) {
+        window.logEventSource.close();
+        window.logEventSource = null;
+    }
+}
 
 function showGrowl(message, type = 'success') {
     const growl = document.createElement('div');
@@ -503,22 +953,83 @@ function showGrowl(message, type = 'success') {
 }
 
 function startAutoRefresh() {
-    // Refresh every 2 seconds for true real-time updates
-    autoRefreshInterval = setInterval(() => {
-        refreshProcessTable();
-    }, 2000);
-}
-
-function startRawStatusRefresh() {
-    // Refresh raw status every 3 seconds
-    rawStatusInterval = setInterval(() => {
-        refreshRawStatus();
+    // Only start refresh if we're on the PM2 page
+    if (!document.querySelector('.pm2-container')) {
+        return;
+    }
+    
+    // Clear existing interval to prevent multiple intervals
+    if (window.autoRefreshInterval) {
+        clearInterval(window.autoRefreshInterval);
+    }
+    
+    // Refresh immediately when starting
+    refreshProcessTable();
+    refreshCards();
+    
+    // Refresh every 3 seconds for less aggressive updates
+    window.autoRefreshInterval = setInterval(() => {
+        // Double-check we're still on the PM2 page before refreshing
+        if (document.querySelector('.pm2-container')) {
+            refreshProcessTable();
+            refreshCards();
+        } else {
+            // Clean up if we're no longer on the PM2 page
+            clearInterval(window.autoRefreshInterval);
+            window.autoRefreshInterval = null;
+        }
     }, 3000);
 }
 
+function startRawStatusRefresh() {
+    // Only start refresh if we're on the PM2 page
+    if (!document.querySelector('.pm2-container')) {
+        return;
+    }
+    
+    // Clear existing interval to prevent multiple intervals
+    if (window.rawStatusInterval) {
+        clearInterval(window.rawStatusInterval);
+    }
+    // Refresh raw status every 5 seconds
+    window.rawStatusInterval = setInterval(() => {
+        // Double-check we're still on the PM2 page before refreshing
+        if (document.querySelector('.pm2-container')) {
+            refreshRawStatus();
+        } else {
+            // Clean up if we're no longer on the PM2 page
+            clearInterval(window.rawStatusInterval);
+            window.rawStatusInterval = null;
+        }
+    }, 5000);
+}
+
 function refreshProcessTable() {
+    // Only refresh if we're on the PM2 page
+    if (!document.querySelector('.pm2-container')) {
+        return;
+    }
+    
+    // Create AbortController for this request
+    if (window.pm2FetchController) {
+        window.pm2FetchController.abort();
+    }
+    window.pm2FetchController = new AbortController();
+    
     // Use the dedicated API endpoint for faster updates
-    fetch('./api-stats.cgi')
+    let apiUrl;
+    if (window.location.pathname.includes('/pm2/')) {
+        // Already in the pm2 module path
+        apiUrl = window.location.pathname.replace(/\/[^\/]*$/, '/api-stats.cgi');
+    } else {
+        // Need to construct the full path
+        apiUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '') + '/pm2/api-stats.cgi';
+    }
+    
+    fetch(apiUrl, { 
+        signal: window.pm2FetchController.signal,
+        timeout: 5000 // 5 second timeout
+    })
         .then(response => {
             if (!response.ok) {
                 throw new Error('HTTP ' + response.status);
@@ -526,6 +1037,11 @@ function refreshProcessTable() {
             return response.json();
         })
         .then(data => {
+            // Double-check we're still on PM2 page before updating
+            if (!document.querySelector('.pm2-container')) {
+                return;
+            }
+            
             // Update stats cards
             updateStatsCards(data.stats);
             
@@ -536,14 +1052,70 @@ function refreshProcessTable() {
             updateTimestamp();
         })
         .catch(error => {
-            console.error('Error refreshing data:', error);
-            // Fallback to full page refresh
-            fallbackRefresh();
+            // Only fallback if not aborted and still on PM2 page
+            if (error.name !== 'AbortError' && document.querySelector('.pm2-container')) {
+                fallbackRefresh();
+            }
+        })
+        .finally(() => {
+            // Clear the controller reference
+            window.pm2FetchController = null;
+        });
+}
+
+function refreshCards() {
+    // Only refresh if we're on the PM2 page
+    if (!document.querySelector('.pm2-container')) {
+        return;
+    }
+    
+    // Create AbortController for this request
+    if (window.pm2CardsFetchController) {
+        window.pm2CardsFetchController.abort();
+    }
+    window.pm2CardsFetchController = new AbortController();
+    
+    // Use the dedicated API endpoint for faster updates
+    let apiUrl;
+    if (window.location.pathname.includes('/pm2/')) {
+        // Already in the pm2 module path
+        apiUrl = window.location.pathname.replace(/\/[^\/]*$/, '/api-stats.cgi');
+    } else {
+        // Need to construct the full path
+        apiUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '') + '/pm2/api-stats.cgi';
+    }
+    
+    fetch(apiUrl, { 
+        signal: window.pm2CardsFetchController.signal,
+        timeout: 5000 // 5 second timeout
+    })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data && data.stats) {
+                updateStatsCards(data.stats);
+            }
+            updateTimestamp();
+        })
+        .catch(error => {
+            // Silently ignore fetch errors for cards refresh
+        })
+        .finally(() => {
+            window.pm2CardsFetchController = null;
         });
 }
 
 function updateStatsCards(stats) {
-    const statsGrid = document.querySelector('.stats-grid');
+    // Only update if we're on the PM2 page
+    if (!document.querySelector('.pm2-container')) {
+        return;
+    }
+    
+    const statsGrid = document.querySelector('.pm2-container .stats-grid');
     if (statsGrid) {
         statsGrid.innerHTML = `
             <div class="stat-card online">
@@ -567,16 +1139,34 @@ function updateStatsCards(stats) {
                 <div class="stat-label">Total Restarts</div>
             </div>
         `;
+        
+        // Add animation
+        statsGrid.style.animation = 'fadeIn 0.3s ease-in-out';
     }
 }
 
 function updateProcessTable(processes) {
-    const table = document.querySelector('#tableView .pm2-container table tbody');
-    if (!table || processes.length === 0) return;
+    // Try multiple selectors to find the table
+    let table = document.querySelector('#tableView table tbody');
+    if (!table) {
+        table = document.querySelector('table tbody');
+    }
+    if (!table) {
+        table = document.querySelector('.pm2-container table tbody');
+    }
+    
+    if (!table) {
+        return;
+    }
+    
+    if (!processes || processes.length === 0) {
+        table.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #888;">No processes found</td></tr>';
+        return;
+    }
     
     table.innerHTML = '';
     
-    processes.forEach(proc => {
+    processes.forEach((proc, index) => {
         const row = document.createElement('tr');
         
         // Status with indicator
@@ -591,16 +1181,21 @@ function updateProcessTable(processes) {
             statusHtml = `<span class="status-indicator"></span><span style="font-weight: bold;">${proc.status}</span>`;
         }
         
-        // Actions
-        const actions = `
-            <div class="pm2-actions">
-                <button class="pm2-btn btn-success" onclick="performAction('restart', '${proc.id}', '${proc.name}')">Restart</button>
-                <button class="pm2-btn btn-warning" onclick="performAction('stop', '${proc.id}', '${proc.name}')">Stop</button>
-                <button class="pm2-btn btn-primary" onclick="performAction('reload', '${proc.id}', '${proc.name}')">Reload</button>
-                <button class="pm2-btn btn-danger" onclick="performAction('delete', '${proc.id}', '${proc.name}')">Delete</button>
-                <button class="pm2-btn btn-info" onclick="showLogs('${proc.id}', '${proc.name}')">Logs</button>
-            </div>
-        `;
+        // Actions - show different buttons based on status
+        let actions = '<div class="pm2-actions">';
+        if (proc.status === 'online') {
+            // Process is running - show stop, restart, reload, delete, logs
+            actions += `<button class="pm2-btn btn-warning" onclick="performAction('stop', '${proc.id}', '${proc.name}')">Stop</button>`;
+            actions += `<button class="pm2-btn btn-success" onclick="performAction('restart', '${proc.id}', '${proc.name}')">Restart</button>`;
+            actions += `<button class="pm2-btn btn-primary" onclick="performAction('reload', '${proc.id}', '${proc.name}')">Reload</button>`;
+        } else {
+            // Process is stopped - show start, delete, logs
+            actions += `<button class="pm2-btn btn-success" onclick="performAction('start', '${proc.id}', '${proc.name}')">Start</button>`;
+        }
+        // Always show delete and logs
+        actions += `<button class="pm2-btn btn-danger" onclick="performAction('delete', '${proc.id}', '${proc.name}')">Delete</button>`;
+        actions += `<button class="pm2-btn btn-info" onclick="showLogs('${proc.id}', '${proc.name}')">Logs</button>`;
+        actions += '</div>';
         
         row.innerHTML = `
             <td>${proc.id}</td>
@@ -618,7 +1213,8 @@ function updateProcessTable(processes) {
 }
 
 function updateTimestamp() {
-    const liveIndicators = document.querySelectorAll('span:contains("● Live")');
+    // Find live indicators by class instead of invalid CSS selector
+    const liveIndicators = document.querySelectorAll('.live-pulse');
     // Flash the live indicators to show update
     liveIndicators.forEach(indicator => {
         indicator.style.opacity = '0.5';
@@ -629,6 +1225,11 @@ function updateTimestamp() {
 }
 
 function fallbackRefresh() {
+    // Only do fallback refresh if we're on the PM2 page
+    if (!document.querySelector('.pm2-container')) {
+        return;
+    }
+    
     // Fallback to full page refresh if API fails
     fetch(window.location.href)
         .then(response => response.text())
@@ -636,27 +1237,41 @@ function fallbackRefresh() {
             const parser = new DOMParser();
             const doc = parser.parseFromString(data, 'text/html');
             
-            // Update the stats cards
-            const newStats = doc.querySelector('.stats-grid');
-            const currentStats = document.querySelector('.stats-grid');
+            // Update the stats cards - use scoped selector
+            const newStats = doc.querySelector('.pm2-container .stats-grid');
+            const currentStats = document.querySelector('.pm2-container .stats-grid');
             if (newStats && currentStats) {
                 currentStats.innerHTML = newStats.innerHTML;
             }
             
-            // Update the table in table view
-            const newTable = doc.querySelector('#tableView table');
-            const currentTable = document.querySelector('#tableView table');
+            // Update the table in table view - use scoped selector
+            const newTable = doc.querySelector('.pm2-container #tableView table');
+            const currentTable = document.querySelector('.pm2-container #tableView table');
             if (newTable && currentTable) {
                 currentTable.innerHTML = newTable.innerHTML;
             }
         })
         .catch(error => {
-            console.error('Fallback refresh also failed:', error);
+            // Fallback refresh failed - silently ignore
         });
 }
 
 function refreshRawStatus() {
-    fetch('./api-status.cgi')
+    // Only refresh if we're on the PM2 page
+    if (!document.querySelector('.pm2-container')) {
+        return;
+    }
+    
+    let apiUrl;
+    if (window.location.pathname.includes('/pm2/')) {
+        // Already in the pm2 module path
+        apiUrl = window.location.pathname.replace(/\/[^\/]*$/, '/api-status.cgi');
+    } else {
+        // Need to construct the full path
+        apiUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '') + '/pm2/api-status.cgi';
+    }
+    
+    fetch(apiUrl)
         .then(response => {
             if (!response.ok) {
                 throw new Error('HTTP ' + response.status);
@@ -671,7 +1286,7 @@ function refreshRawStatus() {
             }
         })
         .catch(error => {
-            console.error('Error refreshing raw status:', error);
+            // Error refreshing raw status - show in UI only
             const rawStatus = document.querySelector('#rawStatusView .raw-status-content');
             if (rawStatus) {
                 rawStatus.textContent = 'Error fetching status: ' + error.message;
@@ -685,10 +1300,30 @@ function performAction(action, id, name) {
     }
     
     const title = 'Action Result: ' + action.toUpperCase();
-    showLogPanel(title, '', true);
+    
+    // If panel exists, update it; otherwise create it
+    if (window.currentLogPanel) {
+        const titleElement = window.currentLogPanel.querySelector('.log-panel-title');
+        const contentElement = window.currentLogPanel.querySelector('.log-panel-content');
+        
+        if (titleElement && contentElement) {
+            titleElement.textContent = title;
+            contentElement.innerHTML = '<div class="log-loading">Loading...</div>';
+        }
+    } else {
+        showLogPanel(title, '', true);
+    }
     
     // Use the correct relative path
-    const url = './action.cgi?action=' + encodeURIComponent(action) + '&id=' + encodeURIComponent(id);
+    let actionUrl;
+    if (window.location.pathname.includes('/pm2/')) {
+        // Already in the pm2 module path
+        actionUrl = window.location.pathname.replace(/\/[^\/]*$/, '/action.cgi');
+    } else {
+        // Need to construct the full path
+        actionUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '') + '/pm2/action.cgi';
+    }
+    const url = actionUrl + '?action=' + encodeURIComponent(action) + '&id=' + encodeURIComponent(id);
     
     fetch(url)
         .then(response => {
@@ -703,55 +1338,479 @@ function performAction(action, id, name) {
             const textarea = doc.querySelector('textarea[name="result"]');
             const result = textarea ? textarea.value : 'Action completed';
             
-            const content = currentLogPanel.querySelector('.log-panel-content');
-            content.innerHTML = '<pre>' + result + '</pre>';
+            const content = window.currentLogPanel ? window.currentLogPanel.querySelector('.log-panel-content') : null;
+            if (content) {
+                content.innerHTML = '<pre>' + result + '</pre>';
+            }
             
             // Show success notification
             showGrowl('Action "' + action + '" completed successfully!');
             
-            // Force immediate refresh
+            // Force immediate and aggressive refresh with multiple attempts
             setTimeout(() => {
                 refreshProcessTable();
-            }, 1000);
+            }, 200);
+            setTimeout(() => {
+                refreshProcessTable();
+            }, 800);
+            setTimeout(() => {
+                refreshProcessTable();
+            }, 2000);
+            setTimeout(() => {
+                refreshProcessTable();
+            }, 4000);
         })
         .catch(error => {
-            console.error('Action error:', error);
-            const content = currentLogPanel.querySelector('.log-panel-content');
-            content.innerHTML = '<div style="color: #dc3545;">Failed to perform action: ' + error.message + '</div>';
+            // Action error - show in UI only
+            const content = window.currentLogPanel ? window.currentLogPanel.querySelector('.log-panel-content') : null;
+            if (content) {
+                content.innerHTML = '<div style="color: #dc3545;">Failed to perform action: ' + error.message + '</div>';
+            }
             showGrowl('Action failed: ' + error.message, 'error');
         });
 }
 
 function showLogs(id, name) {
     const title = name === 'all' ? 'All Process Logs' : 'Logs: ' + name + ' (ID: ' + id + ')';
-    showLogPanel(title, '', true, id === 'all');
     
-    // Use the correct relative path
-    const url = './simple-logs.cgi?id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(name) + '&lines=200';
+    // If panel exists, update it; otherwise create it
+    if (window.currentLogPanel) {
+        const titleElement = window.currentLogPanel.querySelector('.log-panel-title');
+        const contentElement = window.currentLogPanel.querySelector('.log-panel-content');
+        
+        if (titleElement && contentElement) {
+            titleElement.textContent = title;
+            contentElement.innerHTML = '<div class="log-loading">Loading live logs...</div>';
+        }
+    } else {
+        showLogPanel(title, '', true, id === 'all');
+    }
     
-    fetch(url)
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+    // Start live log streaming
+    startLogStream(id, name);
+}
+
+function startLogStream(id, name) {
+    // Clear any existing log stream
+    if (window.logStreamInterval) {
+        clearInterval(window.logStreamInterval);
+        window.logStreamInterval = null;
+    }
+    if (window.logEventSource) {
+        window.logEventSource.close();
+        window.logEventSource = null;
+    }
+    
+    // Reset pause state for new stream
+    window.logStreamPaused = false;
+    window.logBuffer = []; // Buffer for streaming logs
+    window.logStreamStats = {
+        totalLines: 0,
+        updateCount: 0,
+        startTime: Date.now(),
+        lastOffset: 0
+    };
+    
+    // Function to highlight log content with syntax coloring
+    function highlightLogs(logText) {
+        if (!logText) return logText;
+        
+        return logText
+            // Timestamps
+            .replace(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z|\d{2}:\d{2}:\d{2})/g, '<span class="log-timestamp">$1</span>')
+            // Error levels
+            .replace(/\b(ERROR|FATAL|CRITICAL)\b/gi, '<span class="log-error">$1</span>')
+            .replace(/\b(WARN|WARNING)\b/gi, '<span class="log-warning">$1</span>')
+            .replace(/\b(INFO|INFORMATION)\b/gi, '<span class="log-info">$1</span>')
+            .replace(/\b(DEBUG|TRACE)\b/gi, '<span class="log-debug">$1</span>')
+            // HTTP status codes
+            .replace(/\b([1-5]\d{2})\b/g, '<span class="log-status-$1">$1</span>')
+            // IP addresses
+            .replace(/\b(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\b/g, '<span class="log-ip">$1</span>')
+            // URLs
+            .replace(/(https?:\/\/[^\s]+)/g, '<span class="log-url">$1</span>')
+            // JSON-like objects (basic)
+            .replace(/(\{[^}]*\})/g, '<span class="log-json">$1</span>')
+            // File paths
+            .replace(/([\/\\][\w\/\\.-]+\.[a-zA-Z0-9]+)/g, '<span class="log-path">$1</span>');
+    }
+    
+    // Create the streaming interface
+    const content = window.currentLogPanel ? window.currentLogPanel.querySelector('.log-panel-content') : null;
+    if (!content) return;
+    
+    content.innerHTML = `
+        <div class="stream-header">
+            <div class="stream-status">
+                <span class="stream-indicator streaming-pulse" style="color: #00ff41;">●</span>
+                <span class="stream-text">CONNECTING</span>
+                <span class="stream-time">Initializing...</span>
+                <span class="stream-rate">output logs only</span>
+            </div>
+            <div class="stream-stats">
+                <span class="stream-stat">Lines: 0</span>
+                <span class="stream-stat">Uptime: 0s</span>
+                <span class="stream-stat stream-scroll-status">Auto-scroll: ON</span>
+            </div>
+            <div class="stream-controls">
+                <button onclick="pauseLogStream()" class="stream-btn stream-btn-warning">⏸ Pause</button>
+                <button onclick="scrollToBottom()" class="stream-btn stream-btn-info">⬇ Bottom</button>
+                <button onclick="clearLogBuffer()" class="stream-btn stream-btn-secondary">🗑 Clear</button>
+                <button onclick="stopLogStream()" class="stream-btn stream-btn-danger">⏹ Stop</button>
+            </div>
+        </div>
+        <div class="log-terminal" id="logContent">Connecting to real-time log stream...</div>
+    `;
+    
+    // Use real EventSource streaming instead of polling
+    let streamUrl;
+    if (window.location.pathname.includes('/pm2/')) {
+        streamUrl = window.location.pathname.replace(/\/[^\/]*$/, '/simple-logs.cgi');
+    } else {
+        streamUrl = window.location.origin + window.location.pathname.replace(/\/[^\/]*$/, '') + '/pm2/simple-logs.cgi';
+    }
+
+    let logContent = content.querySelector('#logContent');
+    let logBuffer = '';
+    let isInitialLoad = true;
+    let liveStreamingStarted = false;
+    
+    // Update status
+    const statusElements = content.querySelectorAll('.stream-text, .stream-time');
+    if (statusElements.length >= 2) {
+        statusElements[0].textContent = 'CONNECTING';
+        statusElements[1].textContent = new Date().toLocaleTimeString();
+    }
+
+    if (logContent) {
+        logContent.innerHTML = '<div class="log-cleared">Connecting to real-time log stream...</div>';
+    }
+    
+    // Start true streaming with EventSource
+    const streamingUrl = streamUrl + '?id=' + encodeURIComponent(id) + '&name=' + encodeURIComponent(name) + '&streaming=true';
+    
+    // Close any existing connection
+    if (window.logEventSource) {
+        window.logEventSource.close();
+        window.logEventSource = null;
+    }
+    
+    window.logEventSource = new EventSource(streamingUrl);
+    
+    // Add connection timeout safeguard
+    const connectionTimeout = setTimeout(() => {
+        if (window.logEventSource && window.logEventSource.readyState === EventSource.CONNECTING) {
+            window.logEventSource.close();
+            if (logContent) {
+                logContent.innerHTML += '<div class="stream-error">--- Connection timeout, retrying... ---</div>';
             }
-            return response.text();
-        })
-        .then(logs => {
-            const content = currentLogPanel.querySelector('.log-panel-content');
-            content.innerHTML = '<pre>' + (logs || 'No logs available') + '</pre>';
-            showGrowl('Logs loaded successfully!');
-        })
-        .catch(error => {
-            console.error('Log fetch error:', error);
-            const content = currentLogPanel.querySelector('.log-panel-content');
-            content.innerHTML = '<div style="color: #dc3545;">Error loading logs: ' + error.message + '</div>';
-            showGrowl('Error loading logs: ' + error.message, 'error');
-        });
+        }
+    }, 30000); // 30 second timeout
+    
+    window.logEventSource.onopen = function(event) {
+        // Clear timeout when connection opens
+        clearTimeout(connectionTimeout);
+        
+        // Verify we're still on the PM2 page
+        if (!document.querySelector('.pm2-container')) {
+            window.logEventSource.close();
+            return;
+        }
+    };
+    
+    window.logEventSource.onmessage = function(event) {
+        // Verify we're still on the PM2 page before processing messages
+        if (!document.querySelector('.pm2-container') || !window.currentLogPanel) {
+            window.logEventSource.close();
+            return;
+        }
+        
+        const line = event.data;
+        
+        // Check for special messages
+        if (line === '=== REAL-TIME LOG STREAM CONNECTED ===') {
+            if (logContent) {
+                logContent.innerHTML = '<div class="log-cleared">Connected to real-time stream - loading recent entries...</div>';
+            }
+            isInitialLoad = true;
+            liveStreamingStarted = false;
+            
+            // Update status
+            const statusElements = content.querySelectorAll('.stream-text, .stream-time');
+            if (statusElements.length >= 2) {
+                statusElements[0].textContent = 'CONNECTED';
+                statusElements[1].textContent = new Date().toLocaleTimeString();
+            }
+            return;
+        }
+        
+        if (line === '=== NOW STREAMING LIVE ===') {
+            if (logContent) {
+                const currentContent = logContent.textContent || '';
+                logContent.innerHTML = highlightLogs(currentContent + '\n--- NOW STREAMING LIVE ---\n');
+                logContent.scrollTop = logContent.scrollHeight;
+            }
+            isInitialLoad = false;
+            liveStreamingStarted = true;
+            
+            // Update status
+            const statusElements = content.querySelectorAll('.stream-text, .stream-time');
+            if (statusElements.length >= 2) {
+                statusElements[0].textContent = 'STREAMING';
+                statusElements[1].textContent = new Date().toLocaleTimeString();
+            }
+            return;
+        }
+        
+        if (!window.logStreamPaused && logContent) {
+            if (isInitialLoad) {
+                // For initial load, build up the buffer
+                logBuffer += line + '\n';
+                const highlightedContent = highlightLogs(logBuffer);
+                logContent.innerHTML = highlightedContent;
+                // Only auto-scroll during initial load
+                logContent.scrollTop = logContent.scrollHeight;
+            } else if (liveStreamingStarted) {
+                // For live streaming, detect scroll position BEFORE any DOM changes
+                const scrollHeight = logContent.scrollHeight;
+                const scrollTop = logContent.scrollTop;
+                const clientHeight = logContent.clientHeight;
+                const wasAtBottom = (scrollTop >= (scrollHeight - clientHeight - 50));
+                
+                // Create a text node for the new line (no HTML parsing needed for simple append)
+                const newLineText = line + '\n';
+                
+                // Get current content as text to manage line count
+                const existingContent = logContent.textContent || '';
+                const newContent = existingContent + newLineText;
+                
+                // Keep only the last 1000 lines to prevent memory issues
+                const lines = newContent.split('\n');
+                if (lines.length > 1000) {
+                    // Need to trim - this requires innerHTML update
+                    const trimmedContent = lines.slice(-1000).join('\n');
+                    const highlightedContent = highlightLogs(trimmedContent);
+                    logContent.innerHTML = highlightedContent;
+                    
+                    // Only auto-scroll if user was at bottom before the update
+                    if (wasAtBottom) {
+                        logContent.scrollTop = logContent.scrollHeight;
+                    }
+                } else {
+                    // Just append the new line without touching existing content
+                    const textNode = document.createTextNode(newLineText);
+                    logContent.appendChild(textNode);
+                    
+                    // Only auto-scroll if user was at bottom before adding content
+                    if (wasAtBottom) {
+                        logContent.scrollTop = logContent.scrollHeight;
+                    }
+                }
+                
+                // Update scroll status indicator
+                const scrollStatus = document.querySelector('.stream-scroll-status');
+                if (scrollStatus) {
+                    const currentScrollTop = logContent.scrollTop;
+                    const currentScrollHeight = logContent.scrollHeight;
+                    const currentClientHeight = logContent.clientHeight;
+                    const isCurrentlyAtBottom = (currentScrollTop >= (currentScrollHeight - currentClientHeight - 50));
+                    
+                    if (isCurrentlyAtBottom) {
+                        scrollStatus.textContent = 'Auto-scroll: ON';
+                        scrollStatus.style.color = '#50fa7b';
+                    } else {
+                        scrollStatus.textContent = 'Auto-scroll: OFF';
+                        scrollStatus.style.color = '#f1fa8c';
+                    }
+                }
+                
+                // Update stats
+                window.logStreamStats.totalLines = (newContent.match(/\n/g) || []).length;
+                window.logStreamStats.updateCount++;
+                
+                // Update UI stats periodically
+                if (window.logStreamStats.updateCount % 10 === 0) {
+                    const timestamp = new Date().toLocaleTimeString();
+                    const uptime = Math.round((Date.now() - window.logStreamStats.startTime) / 1000);
+                    
+                    const statsElements = content.querySelectorAll('.stream-stat');
+                    if (statsElements.length >= 3) {
+                        statsElements[0].textContent = `Lines: ${window.logStreamStats.totalLines}`;
+                        statsElements[1].textContent = `Uptime: ${uptime}s`;
+                    }
+                    
+                    const timeElement = content.querySelector('.stream-time');
+                    if (timeElement) {
+                        timeElement.textContent = timestamp;
+                    }
+                }
+            }
+        }
+    };
+    
+    window.logEventSource.onerror = function(event) {
+        // Clear connection timeout since we got an event
+        clearTimeout(connectionTimeout);
+        
+        // Verify we're still on the PM2 page
+        if (!document.querySelector('.pm2-container') || !window.currentLogPanel) {
+            if (window.logEventSource) {
+                window.logEventSource.close();
+                window.logEventSource = null;
+            }
+            return;
+        }
+        
+        if (window.logEventSource.readyState === EventSource.CLOSED) {
+            if (logContent) {
+                logContent.innerHTML += '<div class="stream-error">--- Connection closed ---</div>';
+            }
+            
+            // Update status
+            const statusElements = content.querySelectorAll('.stream-text, .stream-time');
+            if (statusElements.length >= 2) {
+                statusElements[0].textContent = 'DISCONNECTED';
+                statusElements[1].textContent = new Date().toLocaleTimeString();
+            }
+        } else {
+            if (logContent) {
+                logContent.innerHTML += '<div class="stream-error">--- Connection error, retrying... ---</div>';
+            }
+            
+            // Update status
+            const statusElements = content.querySelectorAll('.stream-text, .stream-time');
+            if (statusElements.length >= 2) {
+                statusElements[0].textContent = 'RECONNECTING';
+                statusElements[1].textContent = new Date().toLocaleTimeString();
+            }
+        }
+    };
+    
+    // Add scroll event listener for pause/resume
+    if (logContent) {
+        logContent.addEventListener('scroll', handleLogScroll);
+    }
+}
+
+function stopLogStream() {
+    // Close EventSource connection
+    if (window.logEventSource) {
+        window.logEventSource.close();
+        window.logEventSource = null;
+    }
+    window.logStreamPaused = false;
+    showGrowl('Log stream stopped');
+}
+
+function pauseLogStream() {
+    window.logStreamPaused = true;
+    showGrowl('Log stream paused', 'info');
+}
+
+function resumeLogStream() {
+    window.logStreamPaused = false;
+    showGrowl('Log stream resumed', 'success');
+    
+    // Scroll to bottom when resuming
+    const logContent = document.querySelector('#logContent');
+    if (logContent) {
+        logContent.scrollTop = logContent.scrollHeight;
+    }
+}
+
+function scrollToBottom() {
+    const logContent = document.querySelector('#logContent');
+    if (logContent) {
+        logContent.scrollTop = logContent.scrollHeight;
+        
+        // Update auto-scroll indicator
+        const scrollStatus = document.querySelector('.stream-scroll-status');
+        if (scrollStatus) {
+            scrollStatus.textContent = 'Auto-scroll: ON';
+            scrollStatus.style.color = '#50fa7b';
+        }
+        
+        showGrowl('Scrolled to bottom - auto-scroll resumed', 'info');
+    }
+}
+
+function clearLogBuffer() {
+    const logContent = document.querySelector('#logContent');
+    if (logContent) {
+        logContent.innerHTML = '<div class="log-cleared">Log buffer cleared - waiting for new entries...</div>';
+        showGrowl('Log buffer cleared');
+    }
+}
+
+function handleLogScroll(event) {
+    const logContent = event.target;
+    const scrollHeight = logContent.scrollHeight;
+    const scrollTop = logContent.scrollTop;
+    const clientHeight = logContent.clientHeight;
+    
+    // Check if user is at the bottom (within 50px tolerance)
+    const isAtBottom = scrollTop >= (scrollHeight - clientHeight - 50);
+    
+    // Update scroll status indicator in real-time
+    const scrollStatus = document.querySelector('.stream-scroll-status');
+    if (scrollStatus) {
+        if (isAtBottom) {
+            scrollStatus.textContent = 'Auto-scroll: ON';
+            scrollStatus.style.color = '#50fa7b';
+        } else {
+            scrollStatus.textContent = 'Auto-scroll: OFF';
+            scrollStatus.style.color = '#f1fa8c';
+        }
+    }
+    
+    // Remove any existing scroll indicator
+    const existingIndicator = document.querySelector('.stream-scroll-indicator');
+    if (existingIndicator) {
+        existingIndicator.remove();
+    }
+    
+    // Show subtle indicator only when user scrolls up from the bottom
+    if (!isAtBottom && !window.logStreamPaused) {
+        const indicator = document.createElement('div');
+        indicator.className = 'stream-scroll-indicator';
+        indicator.innerHTML = '⬇ Auto-scroll paused - scroll to bottom to resume';
+        indicator.style.cssText = `
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(68, 71, 90, 0.95);
+            color: #f8f8f2;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: normal;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease;
+            border: 1px solid #6272a4;
+            cursor: pointer;
+        `;
+        
+        // Make it clickable to scroll to bottom
+        indicator.onclick = function() {
+            scrollToBottom();
+            indicator.remove();
+        };
+        
+        logContent.parentElement.style.position = 'relative';
+        logContent.parentElement.appendChild(indicator);
+        
+        // Auto-hide after 4 seconds
+        setTimeout(() => {
+            if (indicator.parentElement) {
+                indicator.remove();
+            }
+        }, 4000);
+    }
 }
 
 function showLogPanel(title, content, isLoading, isAllLogs = false) {
     // Close existing panel if open
-    if (currentLogPanel) {
+    if (window.currentLogPanel) {
         closeLogPanel();
     }
     
@@ -773,17 +1832,17 @@ function showLogPanel(title, content, isLoading, isAllLogs = false) {
     const tableView = document.getElementById('tableView');
     const rawView = document.getElementById('rawStatusView');
     
-    if (!rawView.classList.contains('hidden')) {
+    if (rawView && !rawView.classList.contains('hidden')) {
         insertAfter = rawView;
-    } else {
+    } else if (tableView) {
         insertAfter = tableView;
     }
     
-    if (insertAfter) {
+    if (insertAfter && insertAfter.parentNode) {
         insertAfter.parentNode.insertBefore(panel, insertAfter.nextSibling);
     }
     
-    currentLogPanel = panel;
+    window.currentLogPanel = panel;
     
     // Animate open
     setTimeout(() => {
@@ -792,13 +1851,23 @@ function showLogPanel(title, content, isLoading, isAllLogs = false) {
 }
 
 function closeLogPanel() {
-    if (currentLogPanel) {
-        currentLogPanel.classList.remove('active');
+    // Stop log streaming when closing panel
+    if (window.logStreamInterval) {
+        clearInterval(window.logStreamInterval);
+        window.logStreamInterval = null;
+    }
+    if (window.logEventSource) {
+        window.logEventSource.close();
+        window.logEventSource = null;
+    }
+    
+    if (window.currentLogPanel) {
+        window.currentLogPanel.classList.remove('active');
         setTimeout(() => {
-            if (currentLogPanel && currentLogPanel.parentNode) {
-                currentLogPanel.parentNode.removeChild(currentLogPanel);
+            if (window.currentLogPanel && window.currentLogPanel.parentNode) {
+                window.currentLogPanel.parentNode.removeChild(window.currentLogPanel);
             }
-            currentLogPanel = null;
+            window.currentLogPanel = null;
         }, 400);
     }
 }
@@ -822,6 +1891,8 @@ function switchToTableView() {
         rawBtn.classList.remove('active-view');
         rawBtn.classList.remove('btn-primary');
         rawBtn.classList.add('btn-secondary');
+        
+    } else {
     }
 }
 
@@ -847,6 +1918,328 @@ function switchToRawView() {
         
         // Force refresh raw status when switching to it
         refreshRawStatus();
+        
+    } else {
+    }
+}
+
+// Add missing toggleAutoRefresh function
+window.toggleAutoRefresh = function() {
+    if (window.autoRefreshInterval) {
+        clearInterval(window.autoRefreshInterval);
+        window.autoRefreshInterval = null;
+        showGrowl('Auto-refresh stopped', 'info');
+    } else {
+        startAutoRefresh();
+        showGrowl('Auto-refresh started', 'success');
+    }
+};
+
+// Make all functions globally accessible to prevent "not defined" errors in Webmin
+window.showGrowl = showGrowl;
+window.startAutoRefresh = startAutoRefresh;
+window.startRawStatusRefresh = startRawStatusRefresh;
+window.refreshProcessTable = refreshProcessTable;
+window.refreshRawStatus = refreshRawStatus;
+window.performAction = performAction;
+window.showLogs = showLogs;
+window.startLogStream = startLogStream;
+window.stopLogStream = stopLogStream;
+window.pauseLogStream = pauseLogStream;
+window.resumeLogStream = resumeLogStream;
+window.handleLogScroll = handleLogScroll;
+window.showLogPanel = showLogPanel;
+window.closeLogPanel = closeLogPanel;
+window.switchToTableView = switchToTableView;
+window.switchToRawView = switchToRawView;
+window.clearLogBuffer = clearLogBuffer;
+window.scrollToBottom = scrollToBottom;
+
+// Cleanup function to stop all updates and connections
+function cleanupAllUpdates() {
+    try {
+        // Stop auto-refresh timer
+        if (window.autoRefreshInterval) {
+            clearInterval(window.autoRefreshInterval);
+            window.autoRefreshInterval = null;
+        }
+        
+        // Stop raw status refresh timer
+        if (window.rawStatusInterval) {
+            clearInterval(window.rawStatusInterval);
+            window.rawStatusInterval = null;
+        }
+        
+        // Stop log streaming interval (if any)
+        if (window.logStreamInterval) {
+            clearInterval(window.logStreamInterval);
+            window.logStreamInterval = null;
+        }
+        
+        // Close EventSource connection
+        if (window.logEventSource) {
+            try {
+                window.logEventSource.close();
+            } catch (e) {
+                // Ignore errors when closing EventSource
+            }
+            window.logEventSource = null;
+        }
+        
+        // Reset log streaming state
+        window.logStreamPaused = false;
+        window.logBuffer = null;
+        window.logStreamStats = null;
+        
+        // Close any open log panels
+        if (window.currentLogPanel) {
+            try {
+                closeLogPanel();
+            } catch (e) {
+                // Force cleanup if closeLogPanel fails
+                if (window.currentLogPanel && window.currentLogPanel.parentNode) {
+                    window.currentLogPanel.parentNode.removeChild(window.currentLogPanel);
+                }
+                window.currentLogPanel = null;
+            }
+        }
+        
+        // Clear any pending fetch requests by aborting them
+        if (window.AbortController && window.pm2FetchController) {
+            try {
+                window.pm2FetchController.abort();
+            } catch (e) {
+                // Ignore abort errors
+            }
+            window.pm2FetchController = null;
+        }
+        
+        // Clear any timeout/interval IDs that might be running
+        for (let i = 1; i < 99999; i++) {
+            try {
+                clearTimeout(i);
+                clearInterval(i);
+            } catch (e) {
+                // Some IDs might not exist, ignore errors
+                break;
+            }
+        }
+        
+        // Force garbage collection hint
+        if (window.gc && typeof window.gc === 'function') {
+            try {
+                window.gc();
+            } catch (e) {
+                // gc() not available in all browsers
+            }
+        }
+        
+        // Remove any PM2-specific event listeners
+        const pm2Elements = document.querySelectorAll('.pm2-container *');
+        pm2Elements.forEach(element => {
+            if (element.removeEventListener) {
+                try {
+                    // Remove common event listeners
+                    element.removeEventListener('click', handleLogScroll);
+                    element.removeEventListener('scroll', handleLogScroll);
+                } catch (e) {
+                    // Ignore errors removing listeners
+                }
+            }
+        });
+        
+    } catch (error) {
+        // Cleanup should never fail completely
+    }
+}
+
+// Add event listeners for page navigation and visibility changes
+window.addEventListener('beforeunload', function(event) {
+    cleanupAllUpdates();
+});
+
+window.addEventListener('unload', function(event) {
+    cleanupAllUpdates();
+});
+
+// Handle window focus/blur events
+window.addEventListener('blur', function(event) {
+    // Window lost focus, pause streaming to save resources
+    if (window.logEventSource) {
+        window.logStreamPaused = true;
+    }
+});
+
+window.addEventListener('focus', function(event) {
+    // Window gained focus, resume if we're still on PM2 page
+    if (document.querySelector('.pm2-container') && window.logEventSource) {
+        window.logStreamPaused = false;
+    }
+});
+
+// Handle page visibility change (tab switching, minimizing, etc.)
+document.addEventListener('visibilitychange', function() {
+    if (document.hidden) {
+        // Page is hidden, stop updates to save resources
+        cleanupAllUpdates();
+    } else {
+        // Page is visible again, restart auto-refresh if it was enabled
+        // Only restart if we're still on the PM2 page
+        if (document.querySelector('.pm2-container')) {
+            // Small delay to ensure page is fully visible
+            setTimeout(function() {
+                initializePM2Dashboard();
+            }, 100);
+        }
+    }
+});
+
+// Handle popstate (back/forward button navigation)
+window.addEventListener('popstate', function(event) {
+    cleanupAllUpdates();
+});
+
+// Enhanced navigation detection for Webmin
+// Watch for URL changes (Webmin often uses AJAX navigation)
+let currentUrl = window.location.href;
+let urlCheckInterval = setInterval(function() {
+    if (window.location.href !== currentUrl) {
+        // URL changed, we're navigating away
+        cleanupAllUpdates();
+        currentUrl = window.location.href;
+        
+        // If we're no longer on PM2 page, stop the URL checking
+        if (!window.location.href.includes('/pm2/') && !document.querySelector('.pm2-container')) {
+            clearInterval(urlCheckInterval);
+        }
+    }
+}, 1000);
+
+// Handle Webmin module navigation (specific to Webmin's navigation system)
+if (window.webmin_navigate && typeof window.webmin_navigate === 'function') {
+    // Store original function on window object to avoid variable redeclaration
+    if (!window.pm2OriginalWebminNavigate) {
+        window.pm2OriginalWebminNavigate = window.webmin_navigate;
+    }
+    
+    window.webmin_navigate = function() {
+        cleanupAllUpdates();
+        return window.pm2OriginalWebminNavigate.apply(this, arguments);
+    };
+}
+
+// Handle hash changes (in case Webmin uses hash routing)
+window.addEventListener('hashchange', function(event) {
+    // Check if we're leaving PM2 context
+    if (!window.location.hash.includes('pm2') && !document.querySelector('.pm2-container')) {
+        cleanupAllUpdates();
+    }
+});
+
+// Enhanced click detection for navigation
+document.addEventListener('click', function(event) {
+    const target = event.target;
+    
+    // Check if it's a navigation link that would leave the PM2 page
+    if (target.tagName === 'A' && target.href) {
+        const href = target.href.toLowerCase();
+        const currentPath = window.location.pathname.toLowerCase();
+        
+        // Cleanup if navigating away from PM2 module
+        if (currentPath.includes('/pm2/') && 
+            (!href.includes('/pm2/') || 
+             href.includes('index.cgi?module=') ||
+             href.includes('/webmin/') ||
+             href === '#' || 
+             href.startsWith('javascript:'))) {
+            cleanupAllUpdates();
+        }
+    }
+    
+    // Handle Webmin module buttons/links
+    if (target.classList.contains('btn') || target.closest('.btn')) {
+        const btn = target.classList.contains('btn') ? target : target.closest('.btn');
+        if (btn.textContent && (
+            btn.textContent.includes('Refresh') ||
+            btn.textContent.includes('Back') ||
+            btn.textContent.includes('Home') ||
+            btn.href && !btn.href.includes('/pm2/')
+        )) {
+            setTimeout(cleanupAllUpdates, 100);
+        }
+    }
+}, true); // Use capture to catch events early
+
+// Monitor DOM changes to detect when PM2 content is removed
+const observer = new MutationObserver(function(mutations) {
+    mutations.forEach(function(mutation) {
+        // Check if PM2 container was removed
+        if (mutation.type === 'childList') {
+            mutation.removedNodes.forEach(function(node) {
+                if (node.nodeType === Node.ELEMENT_NODE && 
+                    (node.classList.contains('pm2-container') || 
+                     node.querySelector && node.querySelector('.pm2-container'))) {
+                    cleanupAllUpdates();
+                }
+            });
+        }
+    });
+});
+
+// Start observing the document body for changes
+if (document.body) {
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+}
+
+// Periodic health check to ensure we cleanup if page context changes
+let healthCheckInterval = setInterval(function() {
+    // If we don't have a PM2 container but have active connections, cleanup
+    if (!document.querySelector('.pm2-container') && 
+        (window.logEventSource || window.autoRefreshInterval || window.rawStatusInterval)) {
+        cleanupAllUpdates();
+        // Stop health checks if we're not on PM2 page
+        clearInterval(healthCheckInterval);
+    }
+}, 5000);
+
+// Handle navigation within the same page (Webmin navigation)
+// Override any existing navigation handlers to ensure cleanup - safer approach
+if (window.navigate && typeof window.navigate === 'function') {
+    // Store original function on window object to avoid variable redeclaration
+    if (!window.pm2OriginalNavigate) {
+        window.pm2OriginalNavigate = window.navigate;
+    }
+    
+    window.navigate = function() {
+        cleanupAllUpdates();
+        return window.pm2OriginalNavigate.apply(this, arguments);
+    };
+}
+
+// Also handle clicks on navigation links
+document.addEventListener('click', function(event) {
+    const target = event.target;
+    // Check if it's a navigation link that would leave the PM2 page
+    if (target.tagName === 'A' && target.href && 
+        !target.href.includes('/pm2/') && 
+        !target.href.includes('#')) {
+        cleanupAllUpdates();
+    }
+});
+
+} catch (error) {
+    // Prevent JavaScript errors from breaking the page
+    console.error('PM2 Dashboard script error:', error);
+    // Ensure basic cleanup still works
+    if (typeof cleanupAllUpdates === 'function') {
+        try {
+            cleanupAllUpdates();
+        } catch (cleanupError) {
+            console.error('Cleanup error:', cleanupError);
+        }
     }
 }
 </script>
@@ -887,11 +2280,8 @@ foreach my $proc (@processes) {
     $total_restarts += $proc->{pm2_env}->{restart_time} // 0;
 }
 
-# Navigation links using improved styling
-print &ui_subheading("Navigation");
-print '<div class="pm2-actions" style="margin-bottom: 20px;" id="navigation-section">';
-print '<button class="pm2-btn btn-info" onclick="showLogs(\'all\', \'all\')">� All Logs</button>';
-print '</div>';
+
+
 
 # Real-time monitoring stats
 if (@processes) {
@@ -933,7 +2323,6 @@ if (@processes) {
     print '<button class="pm2-btn btn-success" onclick="performAction(\'restart\', \'all\', \'all\')">Restart All</button>';
     print '<button class="pm2-btn btn-warning" onclick="performAction(\'stop\', \'all\', \'all\')">Stop All</button>';
     print '<button class="pm2-btn btn-primary" onclick="performAction(\'reload\', \'all\', \'all\')">Reload All</button>';
-    print '<button class="pm2-btn btn-info" onclick="showLogs(\'all\', \'all\')">View All Logs</button>';
     print '</div>';
     print '</div>';
     
@@ -986,11 +2375,18 @@ if (@processes) {
             $status_html = "<span class='status-indicator'></span><span style='font-weight: bold;'>$status</span>";
         }
         
-        # Create action buttons with improved styling and JavaScript handlers
+        # Create action buttons with improved styling and JavaScript handlers - context-aware
         my $actions = '<div class="pm2-actions">';
-        $actions .= '<button class="pm2-btn btn-success" onclick="performAction(\'restart\', \'' . $pm_id . '\', \'' . $name . '\')">Restart</button>';
-        $actions .= '<button class="pm2-btn btn-warning" onclick="performAction(\'stop\', \'' . $pm_id . '\', \'' . $name . '\')">Stop</button>';
-        $actions .= '<button class="pm2-btn btn-primary" onclick="performAction(\'reload\', \'' . $pm_id . '\', \'' . $name . '\')">Reload</button>';
+        if ($status eq 'online') {
+            # Process is running - show stop, restart, reload, delete, logs
+            $actions .= '<button class="pm2-btn btn-warning" onclick="performAction(\'stop\', \'' . $pm_id . '\', \'' . $name . '\')">Stop</button>';
+            $actions .= '<button class="pm2-btn btn-success" onclick="performAction(\'restart\', \'' . $pm_id . '\', \'' . $name . '\')">Restart</button>';
+            $actions .= '<button class="pm2-btn btn-primary" onclick="performAction(\'reload\', \'' . $pm_id . '\', \'' . $name . '\')">Reload</button>';
+        } else {
+            # Process is stopped - show start, delete, logs
+            $actions .= '<button class="pm2-btn btn-success" onclick="performAction(\'start\', \'' . $pm_id . '\', \'' . $name . '\')">Start</button>';
+        }
+        # Always show delete and logs
         $actions .= '<button class="pm2-btn btn-danger" onclick="performAction(\'delete\', \'' . $pm_id . '\', \'' . $name . '\')">Delete</button>';
         $actions .= '<button class="pm2-btn btn-info" onclick="showLogs(\'' . $pm_id . '\', \'' . $name . '\')">Logs</button>';
         $actions .= '</div>';

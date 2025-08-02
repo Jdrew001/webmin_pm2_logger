@@ -19,7 +19,7 @@ echo 📋 Copying module files to package structure...
 copy index.cgi "%MODULE_DIR%\" >nul 2>&1 && echo ✅ index.cgi
 copy action.cgi "%MODULE_DIR%\" >nul 2>&1 && echo ✅ action.cgi
 copy logs.cgi "%MODULE_DIR%\" >nul 2>&1 && echo ✅ logs.cgi
-copy monitor.cgi "%MODULE_DIR%\" >nul 2>&1 && echo ✅ monitor.cgi
+REM copy monitor.cgi "%MODULE_DIR%\" >nul 2>&1 && echo ✅ monitor.cgi (removed - redundant with enhanced index.cgi)
 copy restart.cgi "%MODULE_DIR%\" >nul 2>&1 && echo ✅ restart.cgi
 copy simple-logs.cgi "%MODULE_DIR%\" >nul 2>&1 && echo ✅ simple-logs.cgi
 copy api-stats.cgi "%MODULE_DIR%\" >nul 2>&1 && echo ✅ api-stats.cgi

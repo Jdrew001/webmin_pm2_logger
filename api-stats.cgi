@@ -6,8 +6,12 @@ use JSON;
 
 &init_config();
 
-# Set content type for JSON response
-print "Content-Type: application/json\n\n";
+# Set content type for JSON response with proper headers
+print "Content-Type: application/json; charset=UTF-8\n";
+print "Cache-Control: no-cache, no-store, must-revalidate\n";
+print "Pragma: no-cache\n";
+print "Expires: 0\n";
+print "\n";
 
 # Get PM2 process list
 my $pm2_list_json = `pm2 jlist 2>/dev/null`;

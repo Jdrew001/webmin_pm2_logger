@@ -32,7 +32,7 @@ print &ui_buttons_start();
 print &ui_buttons_row([
     "<a href='index.cgi'>← Back to PM2 Manager</a>",
     "<a href='javascript:location.reload()'>Refresh</a>",
-    "<a href='monitor.cgi'>Real-time Monitor</a>"
+    "<a href='index.cgi'>PM2 Dashboard</a>"
 ]);
 print &ui_buttons_end();
 

@@ -24,6 +24,14 @@ if ($act eq 'restart') {
         $result = `pm2 restart $id 2>&1`;
         print &ui_subheading("Restarting process $id...");
     }
+} elsif ($act eq 'start') {
+    if ($id eq 'all') {
+        $result = `pm2 start all 2>&1`;
+        print &ui_subheading("Starting all PM2 processes...");
+    } else {
+        $result = `pm2 start $id 2>&1`;
+        print &ui_subheading("Starting process $id...");
+    }
 } elsif ($act eq 'stop') {
     if ($id eq 'all') {
         $result = `pm2 stop all 2>&1`;
